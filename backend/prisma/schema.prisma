@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------
+// ENUMS (Níveis de Acesso e Status)
+// ------------------------------------------------------
+enum Role {
+  SUPER_ADMIN
+  MATRIZ_ADMIN
+  FILIAL_OPERADOR
+}
+
+enum StatusMatriz {
+  ATIVO
+  SUSPENSO
+}
+
+// ------------------------------------------------------
+// MULTI-TENANT: MATRIZ E FILIAIS
+// ------------------------------------------------------
+model Matriz {
+  id                    String        @id @default(uuid())
+  nomeFantasia          String
+  cnpj                  String        @unique
+  status                StatusMatriz  @default(ATIVO)
+  createdAt             DateTime      @default(now())
+  limiteArmazenamentoMB Int           @default(1024) // 1GB padrão para a conta
+  armazenamentoUsadoMB  Float         @default(0)    // Consumo somado dos arquivos
+  
+  filiais               Filial[]
+  usuarios              User[]
+  comprovantes          Comprovante[]
+}
+
+model Filial {
+  id           String        @id @default(uuid())
+  matrizId     String
+  nome         String
+  cnpj         String        @unique
+  createdAt    DateTime      @default(now())
+
+  matriz       Matriz        @relation(fields: [matrizId], references: [id], onDelete: Cascade)
+  usuarios     User[]
+  comprovantes Comprovante[]
+}
+
+// ------------------------------------------------------
+// TABELA DE USUÁRIOS
+// ------------------------------------------------------
+model User {
+  id               String    @id @default(uuid())
+  matrizId         String?   
+  filialId         String?   
+  name             String
+  email            String    @unique
+  passwordHash     String    
+  role             Role      @default(FILIAL_OPERADOR)
+  status        String    @default("ATIVO")
+  
+  isActive         Boolean   @default(true) 
+  failedLoginCount Int       @default(0)    
+  lockedUntil      DateTime?                
+  deletedAt        DateTime?     
+  termosAceitos    Boolean   @default(false)
+  termosAceitosEm  DateTime?
+  termosIp         String?
+  termosVersao     String?           
+  
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  matriz           Matriz?   @relation(fields: [matrizId], references: [id], onDelete: Cascade)
+  filial           Filial?   @relation(fields: [filialId], references: [id], onDelete: SetNull)
+
+  sessions         Session[]
+  resetTokens      ResetToken[]
+  auditLogs        AuditLog[]
+  comprovantes     Comprovante[] 
+}
+
+// ------------------------------------------------------
+// MODELO DE COMPROVANTES (O "PAI" / CABEÇALHO DO PROCESSO)
+// ------------------------------------------------------
+model Comprovante {
+  id             String      @id @default(uuid())
+  matrizId       String
+  filialId       String
+  userId         String?
+  
+  nomeCliente    String
+  cpfCliente     String
+  numeroProcesso String
+  valorTotal     String      @default("0")
+  
+  dataEnvio      DateTime    @default(now())
+  status         String      @default("pendente")
+
+  matriz         Matriz      @relation(fields: [matrizId], references: [id], onDelete: Cascade)
+  filial         Filial      @relation(fields: [filialId], references: [id], onDelete: Cascade)
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  pagamentos     Pagamento[] // Relacionamento 1 para N com as partes do pagamento
+}
+
+// ------------------------------------------------------
+// NOVO: MODELO DE PAGAMENTOS (OS "FILHOS" / ANEXOS)
+// ------------------------------------------------------
+model Pagamento {
+  id               String      @id @default(uuid())
+  comprovanteId    String      // FK amarrando este arquivo ao processo pai
+  beneficiario     String      // Ex: "loja", "sistema", "despachante"
+  valor            String      // O valor exato deste recibo
+  urlArquivo       String      // O caminho/URL da imagem ou PDF
+  tamanhoArquivoMB Float       @default(0) // Controla a cota de disco por arquivo
+
+  comprovante      Comprovante @relation(fields: [comprovanteId], references: [id], onDelete: Cascade)
+}
+
+// ------------------------------------------------------
+// SESSÕES E SEGURANÇA
+// ------------------------------------------------------
+model Session {
+  id           String   @id @default(uuid())
+  refreshToken String   @unique
+  ipAddress    String?  
+  userAgent    String?  
+  expiresAt    DateTime 
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  @@index([userId]) 
+}
+
+model ResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique 
+  expiresAt DateTime         
+  used      Boolean  @default(false) 
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String   
+  ipAddress String?  
+  details   Json?    
+  userId    String?  
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  @@index([userId])
+}

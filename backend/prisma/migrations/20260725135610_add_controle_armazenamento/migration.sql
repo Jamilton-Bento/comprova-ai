@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Comprovante" ADD COLUMN     "tamanhoArquivoMB" DOUBLE PRECISION NOT NULL DEFAULT 0;
+
+-- AlterTable
+ALTER TABLE "Matriz" ADD COLUMN     "armazenamentoUsadoMB" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN     "limiteArmazenamentoMB" INTEGER NOT NULL DEFAULT 1024;

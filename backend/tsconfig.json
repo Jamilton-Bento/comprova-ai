@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    /* Módulo */
+    "target": "ES2022",
+    "module": "CommonJS",
+    
+    /* Estrutura de Pastas */
+    "rootDir": "./src",
+    "outDir": "./dist",
+    
+    /* Interoperabilidade (Mágica para o Express funcionar) */
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    
+    /* Regras de Tipagem e Segurança */
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/**/*"
+  ]
+}
