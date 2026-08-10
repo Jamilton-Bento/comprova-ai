@@ -1,1 +1,5 @@
 *.py
+codigo_para_ia.txt
+docker-compose.yml
+arquivo package-lock.json
+package.json
